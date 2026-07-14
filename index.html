@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daisy's Reading Garden</title>
+<style>
+:root {
+  --cream:#fffaf2; --ink:#3e3a46; --purple:#8c71a8; --pink:#e8b6c7;
+  --green:#9fc7a6; --yellow:#f2d98b; --white:#ffffff; --red:#b44d5a;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--cream);
+  color:var(--ink); min-height:100vh;
+}
+header {
+  padding:22px 18px 14px; text-align:center;
+  background:linear-gradient(135deg,#f7dbe4,#ddd2f0);
+}
+h1 { margin:0 0 6px; font-size:clamp(28px,7vw,44px); }
+header p { margin:0; font-size:17px; }
+main { max-width:760px; margin:auto; padding:18px; }
+.card {
+  background:var(--white); border-radius:22px; padding:20px; margin:14px 0;
+  box-shadow:0 8px 24px rgba(65,55,75,.10);
+}
+.hidden { display:none; }
+button {
+  border:0; border-radius:16px; padding:14px 18px; font-size:18px;
+  font-weight:700; cursor:pointer; color:var(--ink); background:#eee8f4;
+  min-height:52px;
+}
+button:focus { outline:4px solid rgba(140,113,168,.28); }
+.primary { background:var(--purple); color:white; width:100%; }
+.choice { width:100%; margin:7px 0; background:#f7f1fa; }
+.choice:hover { background:#eee3f5; }
+.sound-btn { background:var(--yellow); width:100%; font-size:20px; }
+.good { background:#d9efdc !important; }
+.bad { background:#f5d7da !important; }
+.progress {
+  height:18px; background:#eee8f4; border-radius:999px; overflow:hidden; margin:12px 0;
+}
+.progress > div { height:100%; background:var(--green); width:0; transition:.3s; }
+.stars { font-size:28px; text-align:center; letter-spacing:3px; }
+.bigword {
+  font-size:clamp(44px,14vw,82px); text-align:center; font-weight:800;
+  letter-spacing:.08em; margin:18px 0;
+}
+.sound-row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:12px 0; }
+.sound-chip {
+  background:#f3ebf7; border-radius:16px; padding:14px 17px; font-size:28px; font-weight:800;
+}
+.note { font-size:14px; line-height:1.45; opacity:.8; }
+.feedback { min-height:34px; font-size:20px; font-weight:700; text-align:center; margin:12px 0; }
+.footer-actions { display:flex; gap:10px; }
+.footer-actions button { flex:1; }
+label { display:block; font-weight:700; margin:9px 0 4px; }
+select, input {
+  width:100%; padding:12px; border:2px solid #e5ddeb; border-radius:12px; font-size:17px;
+}
+.badge {
+  display:inline-block; background:#e7f2e9; border-radius:999px; padding:8px 12px; margin:4px;
+  font-weight:700;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌼 Daisy's Reading Garden</h1>
+  <p>Little steps. Brave tries. Growing every day.</p>
+</header>
+
+<main>
+<section id="home" class="card">
+  <div class="stars" id="starDisplay">⭐ 0</div>
+  <div class="progress"><div id="overallProgress"></div></div>
+  <p id="welcomeText">Today's garden practice takes about 8 minutes.</p>
+  <button class="primary" onclick="startSession()">Start today's lesson</button>
+  <div style="height:10px"></div>
+  <button class="choice" onclick="showParent()">Parent area</button>
+  <p class="note">This practice tool supports explicit phonics and phonemic-awareness work. It is not a diagnosis or a replacement for teaching from a trained literacy professional.</p>
+</section>
+
+<section id="lesson" class="card hidden">
+  <div id="stepLabel" class="badge">Step 1</div>
+  <h2 id="taskTitle">Listen carefully</h2>
+  <p id="taskPrompt"></p>
+  <button id="listenButton" class="sound-btn" onclick="playCurrent()">🔊 Hear it</button>
+  <div id="visualArea"></div>
+  <div id="choices"></div>
+  <div id="feedback" class="feedback"></div>
+  <button id="nextButton" class="primary hidden" onclick="nextQuestion()">Next</button>
+</section>
+
+<section id="finish" class="card hidden">
+  <h2>Garden practice complete! 🌷</h2>
+  <div class="stars" id="earnedStars"></div>
+  <p id="finishMessage"></p>
+  <div id="badges"></div>
+  <button class="primary" onclick="goHome()">Back to garden</button>
+</section>
+
+<section id="parent" class="card hidden">
+  <h2>Parent area</h2>
+  <p>Choose the level that best matches the sounds Daisy is currently being explicitly taught.</p>
+  <label for="level">Practice level</label>
+  <select id="level">
+    <option value="1">Level 1 — s, a, t, p, i, n</option>
+    <option value="2">Level 2 — m, d, g, o, c, k</option>
+    <option value="3">Level 3 — e, u, r, h, b, f, l</option>
+  </select>
+  <label for="sessionLength">Questions per session</label>
+  <select id="sessionLength">
+    <option value="6">6 questions</option>
+    <option value="8" selected>8 questions</option>
+    <option value="10">10 questions</option>
+  </select>
+  <p><strong>Progress:</strong> <span id="parentStats"></span></p>
+  <button class="choice" onclick="saveSettings()">Save settings</button>
+  <button class="choice" onclick="resetProgress()">Reset progress</button>
+  <button class="primary" onclick="goHome()">Back</button>
+</section>
+</main>
+
+<script>
+const banks = {
+  1: {
+    letters:["s","a","t","p","i","n"],
+    words:[
+      {word:"sat", sounds:["s","a","t"]},{word:"sit",sounds:["s","i","t"]},
+      {word:"tap",sounds:["t","a","p"]},{word:"pin",sounds:["p","i","n"]},
+      {word:"pat",sounds:["p","a","t"]},{word:"tip",sounds:["t","i","p"]},
+      {word:"nap",sounds:["n","a","p"]},{word:"tin",sounds:["t","i","n"]}
+    ]
+  },
+  2: {
+    letters:["m","d","g","o","c","k"],
+    words:[
+      {word:"dog",sounds:["d","o","g"]},{word:"cod",sounds:["c","o","d"]},
+      {word:"dig",sounds:["d","i","g"]},{word:"map",sounds:["m","a","p"]},
+      {word:"cat",sounds:["c","a","t"]},{word:"kid",sounds:["k","i","d"]},
+      {word:"mat",sounds:["m","a","t"]},{word:"got",sounds:["g","o","t"]}
+    ]
+  },
+  3: {
+    letters:["e","u","r","h","b","f","l"],
+    words:[
+      {word:"run",sounds:["r","u","n"]},{word:"hen",sounds:["h","e","n"]},
+      {word:"fun",sounds:["f","u","n"]},{word:"leg",sounds:["l","e","g"]},
+      {word:"rub",sounds:["r","u","b"]},{word:"bed",sounds:["b","e","d"]},
+      {word:"hug",sounds:["h","u","g"]},{word:"lip",sounds:["l","i","p"]}
+    ]
+  }
+};
+
+let state = JSON.parse(localStorage.getItem("daisyGardenState") || '{"stars":0,"sessions":0,"correct":0,"attempts":0,"level":"1","length":"8"}');
+let session = {questions:[], index:0, correct:0, answered:false, current:null};
+
+function save(){ localStorage.setItem("daisyGardenState", JSON.stringify(state)); }
+function showOnly(id){ ["home","lesson","finish","parent"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id)); }
+function shuffle(a){ return [...a].sort(()=>Math.random()-.5); }
+function speak(text, rate=.75){
+  if(!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text); u.rate=rate; u.pitch=1.05; u.lang="en-AU";
+  speechSynthesis.speak(u);
+}
+function updateHome(){
+  document.getElementById("starDisplay").textContent=`⭐ ${state.stars}`;
+  document.getElementById("overallProgress").style.width=`${Math.min(100,(state.sessions%10)*10)}%`;
+  document.getElementById("welcomeText").textContent=state.sessions
+    ? `You have finished ${state.sessions} practice ${state.sessions===1?"session":"sessions"}. Today's lesson is short and gentle.`
+    : "Today's garden practice takes about 8 minutes.";
+}
+function startSession(){
+  const bank=banks[state.level] || banks[1];
+  const count=Number(state.length||8);
+  const qs=[];
+  for(let i=0;i<count;i++){
+    const type=i%3;
+    if(type===0){
+      const target=bank.letters[Math.floor(Math.random()*bank.letters.length)];
+      const opts=shuffle([target,...shuffle(bank.letters.filter(x=>x!==target)).slice(0,2)]);
+      qs.push({type:"letter",target,options:opts});
+    } else {
+      const target=bank.words[Math.floor(Math.random()*bank.words.length)];
+      const opts=shuffle([target.word,...shuffle(bank.words.filter(x=>x.word!==target.word)).slice(0,2).map(x=>x.word)]);
+      qs.push({type:type===1?"blend":"read",target,options:opts});
+    }
+  }
+  session={questions:qs,index:0,correct:0,answered:false,current:null};
+  showOnly("lesson"); renderQuestion();
+}
+function renderQuestion(){
+  session.answered=false;
+  session.current=session.questions[session.index];
+  const q=session.current;
+  document.getElementById("stepLabel").textContent=`Question ${session.index+1} of ${session.questions.length}`;
+  document.getElementById("feedback").textContent="";
+  document.getElementById("nextButton").classList.add("hidden");
+  document.getElementById("choices").innerHTML="";
+  document.getElementById("visualArea").innerHTML="";
+  const title=document.getElementById("taskTitle"), prompt=document.getElementById("taskPrompt");
+  if(q.type==="letter"){
+    title.textContent="Sound to letter";
+    prompt.textContent="Listen to the letter name, then tap the matching letter.";
+  } else if(q.type==="blend"){
+    title.textContent="Push the sounds together";
+    prompt.textContent="Say each sound slowly, then blend them into one word.";
+    document.getElementById("visualArea").innerHTML='<div class="sound-row">'+q.target.sounds.map(s=>`<span class="sound-chip">${s}</span>`).join("")+'</div>';
+  } else {
+    title.textContent="Read the word";
+    prompt.textContent="Try the word yourself first. Then use the sound button to check.";
+    document.getElementById("visualArea").innerHTML=`<div class="bigword">${q.target.word}</div>`;
+  }
+  q.options.forEach(opt=>{
+    const b=document.createElement("button"); b.className="choice"; b.textContent=opt;
+    b.onclick=()=>answer(opt,b); document.getElementById("choices").appendChild(b);
+  });
+}
+function playCurrent(){
+  const q=session.current;
+  if(q.type==="letter") speak(`The letter ${q.target}`);
+  else if(q.type==="blend"){
+    const spaced=q.target.sounds.join(" ... ");
+    speak(`${spaced}. ${q.target.word}`, .62);
+  } else speak(q.target.word,.68);
+}
+function answer(opt,button){
+  if(session.answered) return;
+  session.answered=true; state.attempts++;
+  const q=session.current, right=q.type==="letter"?q.target:q.target.word;
+  document.querySelectorAll("#choices button").forEach(b=>{
+    if(b.textContent===right) b.classList.add("good");
+  });
+  if(opt===right){
+    session.correct++; state.correct++; state.stars+=2;
+    document.getElementById("feedback").textContent="Beautiful work — you worked that out! 🌟";
+    speak("Beautiful work");
+  } else {
+    button.classList.add("bad");
+    state.stars+=1;
+    document.getElementById("feedback").textContent=`Good brave try. The answer is “${right}”. Say it with me.`;
+    speak(right,.65);
+  }
+  save(); document.getElementById("nextButton").classList.remove("hidden");
+}
+function nextQuestion(){
+  session.index++;
+  if(session.index>=session.questions.length) finishSession(); else renderQuestion();
+}
+function finishSession(){
+  state.sessions++; save(); showOnly("finish");
+  document.getElementById("earnedStars").textContent=`⭐ +${session.correct*2+(session.questions.length-session.correct)}`;
+  const percent=Math.round(session.correct/session.questions.length*100);
+  document.getElementById("finishMessage").textContent=
+    percent>=80 ? "You kept listening, sounding out and trying. That is how strong readers grow."
+    : "Every brave attempt helps your reading brain grow. We will practise these sounds again.";
+  const badges=[];
+  if(session.correct===session.questions.length) badges.push("🌟 Sound Star");
+  if(state.sessions===1) badges.push("🌱 First Garden");
+  if(state.sessions>0 && state.sessions%5===0) badges.push("🌷 Five Sessions");
+  document.getElementById("badges").innerHTML=badges.map(x=>`<span class="badge">${x}</span>`).join("");
+}
+function goHome(){ updateHome(); showOnly("home"); }
+function showParent(){
+  document.getElementById("level").value=state.level;
+  document.getElementById("sessionLength").value=state.length;
+  const accuracy=state.attempts?Math.round(state.correct/state.attempts*100):0;
+  document.getElementById("parentStats").textContent=`${state.sessions} sessions, ${accuracy}% first-try accuracy, ${state.stars} stars.`;
+  showOnly("parent");
+}
+function saveSettings(){
+  state.level=document.getElementById("level").value;
+  state.length=document.getElementById("sessionLength").value; save(); goHome();
+}
+function resetProgress(){
+  if(confirm("Reset all Daisy's stars and practice history?")){
+    state={stars:0,sessions:0,correct:0,attempts:0,level:document.getElementById("level").value,length:document.getElementById("sessionLength").value};
+    save(); showParent();
+  }
+}
+updateHome();
+</script>
+</body>
+</html>
